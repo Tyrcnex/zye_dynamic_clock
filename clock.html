@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mystery Clock</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            font-family: 'JetBrains Mono', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+
+        .clock-container {
+            position: relative;
+            width: min(90vmin, 90vh);
+            height: min(90vmin, 90vh);
+        }
+
+        .clock-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: radial-gradient(circle, #2a2a4a 0%, #1a1a3a 100%);
+            box-shadow:
+                0 0 80px rgba(100, 100, 255, 0.2),
+                inset 0 0 80px rgba(0, 0, 0, 0.5),
+                0 0 0 10px #3a3a5a,
+                0 0 0 16px #2a2a4a;
+        }
+
+        .tick {
+            position: absolute;
+            width: 4px;
+            height: 25px;
+            background: linear-gradient(to bottom, #aaaacc, #6666aa);
+            border-radius: 2px;
+            transform-origin: center bottom;
+        }
+
+        .minute-hand {
+            position: absolute;
+            width: 8px;
+            height: 42%;
+            background: linear-gradient(to top, #ff6b6b, #ff8e8e);
+            left: calc(50% - 4px);
+            bottom: 50%;
+            transform-origin: bottom center;
+            border-radius: 4px;
+            box-shadow: 0 0 30px rgba(255, 107, 107, 0.6);
+            z-index: 10;
+        }
+
+        .center-dot {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            background: radial-gradient(circle, #ff8e8e, #ff6b6b);
+            border-radius: 50%;
+            left: calc(50% - 12px);
+            top: calc(50% - 12px);
+            z-index: 11;
+            box-shadow: 0 0 20px rgba(255, 107, 107, 0.7);
+        }
+
+        .puzzle-box {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(145deg, #4a4a7a, #3a3a6a);
+            border-radius: 12px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.3s ease;
+            box-shadow:
+                0 6px 20px rgba(0, 0, 0, 0.4),
+                inset 0 2px 0 rgba(255, 255, 255, 0.1);
+            z-index: 20;
+        }
+
+        .puzzle-box:hover {
+            transform: scale(1.15);
+            box-shadow:
+                0 8px 30px rgba(100, 100, 255, 0.5),
+                inset 0 2px 0 rgba(255, 255, 255, 0.2);
+        }
+
+        .puzzle-box.solved {
+            background: linear-gradient(145deg, #2a5a2a, #1a4a1a);
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        .puzzle-box .answer-display {
+            position: absolute;
+            top: -35px;
+            background: linear-gradient(145deg, #4a9a4a, #3a8a3a);
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            color: #aaffaa;
+            box-shadow: 0 3px 15px rgba(0, 0, 0, 0.4);
+            white-space: nowrap;
+        }
+
+        .puzzle-box .box-number {
+            font-size: 22px;
+            font-weight: bold;
+            color: #aaaacc;
+        }
+
+        .puzzle-box.solved .box-number {
+            color: #88aa88;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.92);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .modal-content {
+            width: 92%;
+            max-width: 650px;
+            height: 85%;
+            max-height: 550px;
+            background: linear-gradient(145deg, #2a2a4a, #1a1a3a);
+            border-radius: 24px;
+            padding: 30px;
+            position: relative;
+            box-shadow:
+                0 0 80px rgba(100, 100, 255, 0.3),
+                inset 0 0 40px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            transform: scale(0.8);
+            transition: transform 0.3s ease;
+        }
+
+        .modal-overlay.active .modal-content {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .modal-title {
+            font-size: 28px;
+            color: #ff8e8e;
+        }
+
+        .close-btn {
+            width: 44px;
+            height: 44px;
+            background: rgba(255, 100, 100, 0.2);
+            border: none;
+            border-radius: 50%;
+            color: #ff6b6b;
+            font-size: 28px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            line-height: 1;
+        }
+
+        .close-btn:hover {
+            background: rgba(255, 100, 100, 0.4);
+            transform: rotate(90deg);
+        }
+
+        .puzzle-area {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 18px;
+            padding: 25px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #8888bb;
+            font-size: 18px;
+            border: 2px dashed #3a3a5a;
+            text-align: center;
+        }
+
+        .modal-footer {
+            margin-top: 25px;
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+        }
+
+        .solve-input {
+            flex: 1;
+            padding: 14px 22px;
+            border: 2px solid #3a3a5a;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            color: #ffffff;
+            font-size: 18px;
+            outline: none;
+            transition: border-color 0.3s ease;
+        }
+
+        .solve-input:focus {
+            border-color: #ff6b6b;
+        }
+
+        .solve-btn {
+            padding: 14px 35px;
+            background: linear-gradient(145deg, #ff6b6b, #ff5252);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .solve-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(255, 107, 107, 0.5);
+        }
+
+        .about-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(145deg, #4a4a7a, #3a3a6a);
+            border: none;
+            border-radius: 50%;
+            color: #aaaacc;
+            font-size: 26px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            z-index: 50;
+        }
+
+        .about-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 25px rgba(100, 100, 255, 0.4);
+            color: #ccccee;
+        }
+
+        .about-modal .modal-content {
+            max-height: 400px;
+            height: auto;
+        }
+
+        .about-text {
+            color: #aaaacc;
+            font-size: 16px;
+            line-height: 1.8;
+        }
+
+        .about-text h3 {
+            color: #ff8e8e;
+            margin-bottom: 15px;
+            font-size: 20px;
+        }
+
+        .about-text p {
+            margin-bottom: 12px;
+        }
+
+        .about-text ul {
+            margin-left: 20px;
+        }
+
+        .about-text li {
+            margin-bottom: 8px;
+        }
+
+        @media (max-width: 500px) {
+            .puzzle-box {
+                width: 44px;
+                height: 44px;
+            }
+
+            .puzzle-box .box-number {
+                font-size: 18px;
+            }
+
+            .puzzle-box .answer-display {
+                font-size: 13px;
+                top: -28px;
+                padding: 4px 10px;
+            }
+
+            .tick {
+                width: 3px;
+                height: 18px;
+            }
+
+            .about-btn {
+                width: 40px;
+                height: 40px;
+                font-size: 22px;
+                top: 15px;
+                right: 15px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <button class="about-btn" onclick="openAbout()">?</button>
+
+    <div class="clock-container">
+        <div class="clock-face" id="clockFace">
+            <!-- Minute Hand -->
+            <div class="minute-hand" id="minuteHand"></div>
+
+            <!-- Center Dot -->
+            <div class="center-dot"></div>
+        </div>
+    </div>
+
+    <!-- Puzzle Modal -->
+    <div class="modal-overlay" id="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Puzzle <span id="puzzleNumber"></span></h2>
+                <button class="close-btn" onclick="closeModal()">×</button>
+            </div>
+            <div class="puzzle-area" id="puzzleArea">
+                Puzzle content goes here
+            </div>
+            <div class="modal-footer">
+                <input type="text" class="solve-input" id="solveInput" placeholder="Enter your answer...">
+                <button class="solve-btn" onclick="solvePuzzle()">Solve</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- About Modal -->
+    <div class="modal-overlay about-modal" id="aboutModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">About This Clock</h2>
+                <button class="close-btn" onclick="closeAbout()">×</button>
+            </div>
+            <div class="about-text">
+                <h3>🧩 The Mystery Clock</h3>
+                <p>This is no ordinary clock — it's a gateway to 12 puzzles, each hidden behind the numbered boxes at
+                    the hour positions.</p>
+                <p><strong>How it works:</strong></p>
+                <ul>
+                    <li>The clock shows only the <strong>minute hand</strong>, ticking away in real time</li>
+                    <li>Click any numbered box (1-12) to reveal its puzzle</li>
+                    <li>Solve the puzzle and enter your answer</li>
+                    <li>Once solved, the box grays out and displays your answer above it</li>
+                </ul>
+                <p><strong>Your goal:</strong> Solve all 12 puzzles and uncover the mystery of the missing hour hand!
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const puzzleState = {};
+        let currentBox = null;
+
+        // Create ticks and puzzle boxes
+        function initClock() {
+            const clockFace = document.getElementById('clockFace');
+            const clockSize = clockFace.offsetWidth;
+            const centerX = clockSize / 2;
+            const centerY = clockSize / 2;
+
+            // Clear existing ticks and boxes
+            clockFace.querySelectorAll('.tick').forEach(t => t.remove());
+            document.querySelectorAll('.puzzle-box').forEach(b => b.remove());
+
+            const tickLength = window.innerWidth <= 500 ? 18 : 25;
+            const tickWidth = window.innerWidth <= 500 ? 3 : 4;
+            const tickRadius = (clockSize / 2) - 10;
+
+            // Create ticks
+            for (let i = 0; i < 12; i++) {
+                const angle = (i * 30 - 90) * (Math.PI / 180);
+                const tick = document.createElement('div');
+                tick.className = 'tick';
+                tick.style.width = `${tickWidth}px`;
+                tick.style.height = `${tickLength}px`;
+
+                const tickX = centerX + Math.cos(angle) * tickRadius - tickWidth / 2;
+                const tickY = centerY + Math.sin(angle) * tickRadius - tickLength;
+
+                tick.style.left = `${tickX}px`;
+                tick.style.top = `${tickY}px`;
+                tick.style.transform = `rotate(${i * 30}deg)`;
+
+                clockFace.appendChild(tick);
+            }
+
+            // Create puzzle boxes
+            const container = document.querySelector('.clock-container');
+            const boxSize = window.innerWidth <= 500 ? 44 : 60;
+            const boxRadius = (clockSize / 2) - boxSize - 20;
+
+            for (let i = 1; i <= 12; i++) {
+                const angle = ((i * 30) - 90) * (Math.PI / 180);
+                const box = document.createElement('div');
+                box.className = 'puzzle-box';
+                box.dataset.number = i;
+
+                const boxX = centerX + Math.cos(angle) * boxRadius - boxSize / 2;
+                const boxY = centerY + Math.sin(angle) * boxRadius - boxSize / 2;
+
+                box.style.width = `${boxSize}px`;
+                box.style.height = `${boxSize}px`;
+                box.style.left = `${boxX}px`;
+                box.style.top = `${boxY}px`;
+                box.innerHTML = `<span class="box-number">${i}</span>`;
+
+                box.addEventListener('click', () => openModal(i));
+                container.appendChild(box);
+
+                if (!puzzleState[i]) {
+                    puzzleState[i] = { solved: false, answer: null };
+                }
+            }
+
+            // Restore solved states
+            Object.keys(puzzleState).forEach(num => {
+                if (puzzleState[num].solved) {
+                    updateBoxDisplay(parseInt(num));
+                }
+            });
+        }
+
+        // Update minute hand
+        function updateClock() {
+            const now = new Date();
+            const minutes = now.getMinutes();
+            const seconds = now.getSeconds();
+
+            const rotation = (minutes * 6) + (seconds * 0.1);
+
+            const hand = document.getElementById('minuteHand');
+            hand.style.transform = `rotate(${rotation}deg)`;
+        }
+
+        // Open puzzle modal
+        function openModal(boxNumber) {
+            currentBox = boxNumber;
+            document.getElementById('puzzleNumber').textContent = boxNumber;
+            document.getElementById('modal').classList.add('active');
+            document.getElementById('solveInput').value = '';
+            document.getElementById('solveInput').focus();
+        }
+
+        // Close puzzle modal
+        function closeModal() {
+            document.getElementById('modal').classList.remove('active');
+            currentBox = null;
+        }
+
+        // Open about modal
+        function openAbout() {
+            document.getElementById('aboutModal').classList.add('active');
+        }
+
+        // Close about modal
+        function closeAbout() {
+            document.getElementById('aboutModal').classList.remove('active');
+        }
+
+        // Solve puzzle
+        function solvePuzzle() {
+            const input = document.getElementById('solveInput');
+            const answer = input.value.trim();
+
+            if (answer && currentBox) {
+                puzzleState[currentBox] = { solved: true, answer: answer };
+                updateBoxDisplay(currentBox);
+                closeModal();
+            }
+        }
+
+        // Update box display after solving
+        function updateBoxDisplay(boxNumber) {
+            const box = document.querySelector(`.puzzle-box[data-number="${boxNumber}"]`);
+            const state = puzzleState[boxNumber];
+
+            if (box && state.solved) {
+                box.classList.add('solved');
+
+                if (!box.querySelector('.answer-display')) {
+                    const answerDisplay = document.createElement('div');
+                    answerDisplay.className = 'answer-display';
+                    answerDisplay.textContent = state.answer;
+                    box.appendChild(answerDisplay);
+                }
+            }
+        }
+
+        // Handle Enter key in input
+        document.getElementById('solveInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                solvePuzzle();
+            }
+        });
+
+        // Close modals on overlay click
+        document.getElementById('modal').addEventListener('click', (e) => {
+            if (e.target.id === 'modal') {
+                closeModal();
+            }
+        });
+
+        document.getElementById('aboutModal').addEventListener('click', (e) => {
+            if (e.target.id === 'aboutModal') {
+                closeAbout();
+            }
+        });
+
+        // Close modals on Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeModal();
+                closeAbout();
+            }
+        });
+
+        // Initialize
+        window.addEventListener('load', () => {
+            initClock();
+            updateClock();
+            setInterval(updateClock, 1000);
+        });
+
+        // Handle resize
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(initClock, 100);
+        });
+    </script>
+</body>
+
+</html>
